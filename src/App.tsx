@@ -45,12 +45,10 @@ const App = () => {
   const handleUserImageDragEnd = (e: KonvaEventObject<DragEvent>) => {
     if (!frameSize || !userImage) return;
     const { width: FRAME_WIDTH, height: FRAME_HEIGHT } = frameSize;
-    const imgWidth = userImage.width;
-    const imgHeight = userImage.height;
     const imgX = e.target.x();
     const imgY = e.target.y();
-    const centerX = imgX + imgWidth / 2;
-    const centerY = imgY + imgHeight / 2;
+    const centerX = imgX + userImage.width / 2;
+    const centerY = imgY + userImage.height / 2;
     if (
       centerX > framePos.x &&
       centerX < framePos.x + FRAME_WIDTH &&
@@ -58,10 +56,7 @@ const App = () => {
       centerY < framePos.y + FRAME_HEIGHT
     ) {
       setIsUserImageInFrame(true);
-      setUserImageOffset({
-        x: (imgX + imgWidth / 2) - (framePos.x + FRAME_WIDTH / 2),
-        y: (imgY + imgHeight / 2) - (framePos.y + FRAME_HEIGHT / 2),
-      });
+      setUserImageOffset({ x: 0, y: 0 }); // Centraliza e remove offset
     } else {
       setUserImagePos({ x: imgX, y: imgY });
       setIsUserImageInFrame(false);
@@ -93,8 +88,8 @@ const App = () => {
             >
               <KonvaImage
                 image={userImage}
-                x={userImageOffset.x}
-                y={userImageOffset.y}
+                x={0}
+                y={0}
                 width={FRAME_WIDTH}
                 height={FRAME_HEIGHT}
                 clipFunc={(ctx: CanvasRenderingContext2D) => {
