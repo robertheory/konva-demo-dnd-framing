@@ -5,24 +5,18 @@ import { Group, Image as KonvaImage, Layer, Stage } from 'react-konva';
 import useImage from 'use-image';
 
 const FRAME_PATH = '/src/assets/frame.webp';
-const DOG_PATH = '/src/assets/dog.jpg';
 
 const FRAME_X = 100;
 const FRAME_Y = 100;
 
-const DOG_INIT_WIDTH = 300;
-const DOG_INIT_HEIGHT = 300;
-
-
 const App = () => {
-
-  const [dogImage] = useImage(DOG_PATH);
   const [frameImage] = useImage(FRAME_PATH);
   const [frameSize, setFrameSize] = useState<{ width: number; height: number } | null>(null);
   const [framePos, setFramePos] = useState({ x: FRAME_X, y: FRAME_Y });
-  const [dogPos, setDogPos] = useState({ x: 500, y: 200 });
-  const [isDogInFrame, setIsDogInFrame] = useState(false);
-  const [dogOffset, setDogOffset] = useState({ x: 0, y: 0 });
+  const [userImage, setUserImage] = useState<HTMLImageElement | null>(null);
+  const [userImagePos, setUserImagePos] = useState({ x: 500, y: 200 });
+  const [isUserImageInFrame, setIsUserImageInFrame] = useState(false);
+  const [userImageOffset, setUserImageOffset] = useState({ x: 0, y: 0 });
   const stageRef = useRef<KonvaStage>(null);
 
   if (frameImage && !frameSize) {
@@ -32,28 +26,46 @@ const App = () => {
     });
   }
 
-  const handleDogDragEnd = (e: KonvaEventObject<DragEvent>) => {
-    if (!frameSize) return;
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new window.Image();
+      img.src = ev.target?.result as string;
+      img.onload = () => {
+        setUserImage(img);
+        setUserImagePos({ x: 500, y: 200 });
+        setIsUserImageInFrame(false);
+        setUserImageOffset({ x: 0, y: 0 });
+      };
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUserImageDragEnd = (e: KonvaEventObject<DragEvent>) => {
+    if (!frameSize || !userImage) return;
     const { width: FRAME_WIDTH, height: FRAME_HEIGHT } = frameSize;
-    const dogX = e.target.x();
-    const dogY = e.target.y();
-    const centerX = dogX + DOG_INIT_WIDTH / 2;
-    const centerY = dogY + DOG_INIT_HEIGHT / 2;
+    const imgWidth = userImage.width;
+    const imgHeight = userImage.height;
+    const imgX = e.target.x();
+    const imgY = e.target.y();
+    const centerX = imgX + imgWidth / 2;
+    const centerY = imgY + imgHeight / 2;
     if (
       centerX > framePos.x &&
       centerX < framePos.x + FRAME_WIDTH &&
       centerY > framePos.y &&
       centerY < framePos.y + FRAME_HEIGHT
     ) {
-
-      setIsDogInFrame(true);
-      setDogOffset({
-        x: (dogX + DOG_INIT_WIDTH / 2) - (framePos.x + FRAME_WIDTH / 2),
-        y: (dogY + DOG_INIT_HEIGHT / 2) - (framePos.y + FRAME_HEIGHT / 2),
+      setIsUserImageInFrame(true);
+      setUserImageOffset({
+        x: (imgX + imgWidth / 2) - (framePos.x + FRAME_WIDTH / 2),
+        y: (imgY + imgHeight / 2) - (framePos.y + FRAME_HEIGHT / 2),
       });
     } else {
-      setDogPos({ x: dogX, y: dogY });
-      setIsDogInFrame(false);
+      setUserImagePos({ x: imgX, y: imgY });
+      setIsUserImageInFrame(false);
     }
   };
 
@@ -61,72 +73,77 @@ const App = () => {
     setFramePos({ x: e.target.x(), y: e.target.y() });
   };
 
-  const handleDogInFrameDragEnd = (e: KonvaEventObject<DragEvent>) => {
-    setDogOffset({ x: e.target.x(), y: e.target.y() });
+  const handleUserImageInFrameDragEnd = (e: KonvaEventObject<DragEvent>) => {
+    setUserImageOffset({ x: e.target.x(), y: e.target.y() });
   };
 
-  if (!frameImage || !frameSize) return null;
+  if (!frameImage || !frameSize) return (
+    <div style={{ padding: 32 }}>Carregando moldura...</div>
+  );
   const { width: FRAME_WIDTH, height: FRAME_HEIGHT } = frameSize;
 
   return (
-    <Stage width={window.innerWidth} height={window.innerHeight} ref={stageRef}>
-      <Layer>
-        {isDogInFrame ? (
-          <Group
-            x={framePos.x}
-            y={framePos.y}
-            draggable
-            onDragEnd={handleGroupDragEnd}
-          >
-            {/* Cachorro dentro da moldura, também arrastável dentro do grupo */}
-            <KonvaImage
-              image={dogImage}
-              x={dogOffset.x}
-              y={dogOffset.y}
-              width={FRAME_WIDTH}
-              height={FRAME_HEIGHT}
-              draggable
-              onDragEnd={handleDogInFrameDragEnd}
-              clipFunc={(ctx: CanvasRenderingContext2D) => {
-                ctx.rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-              }}
-            />
-            {/* Moldura por cima */}
-            <KonvaImage
-              image={frameImage}
-              width={FRAME_WIDTH}
-              height={FRAME_HEIGHT}
-              listening={false}
-            />
-          </Group>
-        ) : (
-          <>
-            {/* Moldura arrastável */}
-            <KonvaImage
-              image={frameImage}
+    <div>
+      <div style={{ margin: '16px 0' }}>
+        <input type="file" accept="image/*" onChange={handleFileChange} />
+      </div>
+      <Stage width={window.innerWidth} height={window.innerHeight} ref={stageRef}>
+        <Layer>
+          {userImage && isUserImageInFrame ? (
+            <Group
               x={framePos.x}
               y={framePos.y}
-              width={FRAME_WIDTH}
-              height={FRAME_HEIGHT}
               draggable
               onDragEnd={handleGroupDragEnd}
-            />
-            {/* Cachorro fora da moldura, arrastável */}
-            <KonvaImage
-              image={dogImage}
-              x={dogPos.x}
-              y={dogPos.y}
-              width={DOG_INIT_WIDTH}
-              height={DOG_INIT_HEIGHT}
-              draggable
-              onDragEnd={handleDogDragEnd}
-              onMouseEnter={() => (document.body.style.cursor = 'grab')}
-              onMouseLeave={() => (document.body.style.cursor = 'default')}
-            />
-          </>
-        )}
-      </Layer>
-    </Stage>
+            >
+              <KonvaImage
+                image={userImage}
+                x={userImageOffset.x}
+                y={userImageOffset.y}
+                width={FRAME_WIDTH}
+                height={FRAME_HEIGHT}
+                draggable
+                onDragEnd={handleUserImageInFrameDragEnd}
+                clipFunc={(ctx: CanvasRenderingContext2D) => {
+                  ctx.rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+                }}
+              />
+              <KonvaImage
+                image={frameImage}
+                width={FRAME_WIDTH}
+                height={FRAME_HEIGHT}
+                listening={false}
+              />
+            </Group>
+          ) : (
+            <>
+              <KonvaImage
+                image={frameImage}
+                x={framePos.x}
+                y={framePos.y}
+                width={FRAME_WIDTH}
+                height={FRAME_HEIGHT}
+                draggable
+                onDragEnd={handleGroupDragEnd}
+              />
+              {userImage && (
+                <KonvaImage
+                  image={userImage}
+                  x={userImagePos.x}
+                  y={userImagePos.y}
+                  width={userImage.width}
+                  height={userImage.height}
+                  draggable
+                  onDragEnd={handleUserImageDragEnd}
+                  onMouseEnter={() => (document.body.style.cursor = 'grab')}
+                  onMouseLeave={() => (document.body.style.cursor = 'default')}
+                />
+              )}
+            </>
+          )}
+        </Layer>
+      </Stage>
+    </div>
   );
 };
 
