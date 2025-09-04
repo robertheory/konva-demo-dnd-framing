@@ -5,19 +5,28 @@ import { Group, Image as KonvaImage, Layer, Stage } from 'react-konva';
 import useImage from 'use-image';
 
 const FRAME_PATH = '/src/assets/frame.png';
-const FRAME_X = 100;
-const FRAME_Y = 100;
+const INITIAL_FRAME_POSITION = { x: 100, y: 100 };
+const INITIAL_IMAGE_POSITION = { x: 500, y: 200 };
+
+function getFittedImageProps(img: HTMLImageElement, frameWidth: number, frameHeight: number) {
+  const scale = Math.min(frameWidth / img.width, frameHeight / img.height);
+  const width = img.width * scale;
+  const height = img.height * scale;
+  const x = (frameWidth - width) / 2;
+  const y = (frameHeight - height) / 2;
+  return { x, y, width, height };
+}
 
 const App = () => {
   const [frameImage] = useImage(FRAME_PATH);
   const [frameSize, setFrameSize] = useState<{ width: number; height: number } | null>(null);
-  const [framePos, setFramePos] = useState({ x: FRAME_X, y: FRAME_Y });
+  const [framePos, setFramePos] = useState(INITIAL_FRAME_POSITION);
   const [userImage, setUserImage] = useState<HTMLImageElement | null>(null);
-  const [userImagePos, setUserImagePos] = useState({ x: 500, y: 200 });
+  const [userImagePos, setUserImagePos] = useState(INITIAL_IMAGE_POSITION);
   const [isUserImageInFrame, setIsUserImageInFrame] = useState(false);
-  const [userImageOffset, setUserImageOffset] = useState({ x: 0, y: 0 });
   const stageRef = useRef<KonvaStage>(null);
 
+  // Detecta tamanho real da moldura ao carregar
   if (frameImage && !frameSize) {
     setFrameSize({
       width: (frameImage as HTMLImageElement).naturalWidth,
@@ -25,7 +34,7 @@ const App = () => {
     });
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -34,43 +43,42 @@ const App = () => {
       img.src = ev.target?.result as string;
       img.onload = () => {
         setUserImage(img);
-        setUserImagePos({ x: 500, y: 200 });
+        setUserImagePos(INITIAL_IMAGE_POSITION);
         setIsUserImageInFrame(false);
-        setUserImageOffset({ x: 0, y: 0 });
       };
     };
     reader.readAsDataURL(file);
-  };
+  }
 
-  const handleUserImageDragEnd = (e: KonvaEventObject<DragEvent>) => {
+  function handleUserImageDragEnd(e: KonvaEventObject<DragEvent>) {
     if (!frameSize || !userImage) return;
-    const { width: FRAME_WIDTH, height: FRAME_HEIGHT } = frameSize;
+    const { width, height } = frameSize;
     const imgX = e.target.x();
     const imgY = e.target.y();
     const centerX = imgX + userImage.width / 2;
     const centerY = imgY + userImage.height / 2;
-    if (
+    const isInsideFrame =
       centerX > framePos.x &&
-      centerX < framePos.x + FRAME_WIDTH &&
+      centerX < framePos.x + width &&
       centerY > framePos.y &&
-      centerY < framePos.y + FRAME_HEIGHT
-    ) {
+      centerY < framePos.y + height;
+    if (isInsideFrame) {
       setIsUserImageInFrame(true);
-      setUserImageOffset({ x: 0, y: 0 }); // Centraliza e remove offset
     } else {
       setUserImagePos({ x: imgX, y: imgY });
       setIsUserImageInFrame(false);
     }
-  };
+  }
 
-  const handleGroupDragEnd = (e: KonvaEventObject<DragEvent>) => {
+  function handleGroupDragEnd(e: KonvaEventObject<DragEvent>) {
     setFramePos({ x: e.target.x(), y: e.target.y() });
-  };
+  }
 
-  if (!frameImage || !frameSize) return (
-    <div style={{ padding: 32 }}>Carregando moldura...</div>
-  );
-  const { width: FRAME_WIDTH, height: FRAME_HEIGHT } = frameSize;
+  if (!frameImage || !frameSize) {
+    return <div style={{ padding: 32 }}>Carregando moldura...</div>;
+  }
+
+  const { width: frameWidth, height: frameHeight } = frameSize;
 
   return (
     <div>
@@ -80,48 +88,34 @@ const App = () => {
       <Stage width={window.innerWidth} height={window.innerHeight} ref={stageRef}>
         <Layer>
           {userImage && isUserImageInFrame ? (
-            (() => {
-              const imgW = userImage.width;
-              const imgH = userImage.height;
-              const scale = Math.min(FRAME_WIDTH / imgW, FRAME_HEIGHT / imgH);
-              const drawW = imgW * scale;
-              const drawH = imgH * scale;
-              const offsetX = (FRAME_WIDTH - drawW) / 2;
-              const offsetY = (FRAME_HEIGHT - drawH) / 2;
-              return (
-                <Group
-                  x={framePos.x}
-                  y={framePos.y}
-                  draggable
-                  onDragEnd={handleGroupDragEnd}
-                >
-                  <KonvaImage
-                    image={userImage}
-                    x={offsetX}
-                    y={offsetY}
-                    width={drawW}
-                    height={drawH}
-                    clipFunc={(ctx: CanvasRenderingContext2D) => {
-                      ctx.rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-                    }}
-                  />
-                  <KonvaImage
-                    image={frameImage}
-                    width={FRAME_WIDTH}
-                    height={FRAME_HEIGHT}
-                    listening={false}
-                  />
-                </Group>
-              );
-            })()
+            <Group
+              x={framePos.x}
+              y={framePos.y}
+              draggable
+              onDragEnd={handleGroupDragEnd}
+            >
+              <KonvaImage
+                image={userImage}
+                {...getFittedImageProps(userImage, frameWidth, frameHeight)}
+                clipFunc={(ctx: CanvasRenderingContext2D) => {
+                  ctx.rect(0, 0, frameWidth, frameHeight);
+                }}
+              />
+              <KonvaImage
+                image={frameImage}
+                width={frameWidth}
+                height={frameHeight}
+                listening={false}
+              />
+            </Group>
           ) : (
             <>
               <KonvaImage
                 image={frameImage}
                 x={framePos.x}
                 y={framePos.y}
-                width={FRAME_WIDTH}
-                height={FRAME_HEIGHT}
+                width={frameWidth}
+                height={frameHeight}
                 draggable
                 onDragEnd={handleGroupDragEnd}
               />
