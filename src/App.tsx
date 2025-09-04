@@ -5,7 +5,6 @@ import { Group, Image as KonvaImage, Layer, Stage } from 'react-konva';
 import useImage from 'use-image';
 
 const FRAME_PATH = '/src/assets/frame.webp';
-
 const FRAME_X = 100;
 const FRAME_Y = 100;
 
@@ -73,10 +72,6 @@ const App = () => {
     setFramePos({ x: e.target.x(), y: e.target.y() });
   };
 
-  const handleUserImageInFrameDragEnd = (e: KonvaEventObject<DragEvent>) => {
-    setUserImageOffset({ x: e.target.x(), y: e.target.y() });
-  };
-
   if (!frameImage || !frameSize) return (
     <div style={{ padding: 32 }}>Carregando moldura...</div>
   );
@@ -102,8 +97,6 @@ const App = () => {
                 y={userImageOffset.y}
                 width={FRAME_WIDTH}
                 height={FRAME_HEIGHT}
-                draggable
-                onDragEnd={handleUserImageInFrameDragEnd}
                 clipFunc={(ctx: CanvasRenderingContext2D) => {
                   ctx.rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
                 }}
