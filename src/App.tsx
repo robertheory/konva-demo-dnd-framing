@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Group, Image as KonvaImage, Layer, Stage } from 'react-konva';
 import useImage from 'use-image';
 
-const FRAME_PATH = '/src/assets/frame.webp';
+const FRAME_PATH = '/src/assets/frame.png';
 const FRAME_X = 100;
 const FRAME_Y = 100;
 
@@ -80,29 +80,40 @@ const App = () => {
       <Stage width={window.innerWidth} height={window.innerHeight} ref={stageRef}>
         <Layer>
           {userImage && isUserImageInFrame ? (
-            <Group
-              x={framePos.x}
-              y={framePos.y}
-              draggable
-              onDragEnd={handleGroupDragEnd}
-            >
-              <KonvaImage
-                image={userImage}
-                x={0}
-                y={0}
-                width={FRAME_WIDTH}
-                height={FRAME_HEIGHT}
-                clipFunc={(ctx: CanvasRenderingContext2D) => {
-                  ctx.rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-                }}
-              />
-              <KonvaImage
-                image={frameImage}
-                width={FRAME_WIDTH}
-                height={FRAME_HEIGHT}
-                listening={false}
-              />
-            </Group>
+            (() => {
+              const imgW = userImage.width;
+              const imgH = userImage.height;
+              const scale = Math.min(FRAME_WIDTH / imgW, FRAME_HEIGHT / imgH);
+              const drawW = imgW * scale;
+              const drawH = imgH * scale;
+              const offsetX = (FRAME_WIDTH - drawW) / 2;
+              const offsetY = (FRAME_HEIGHT - drawH) / 2;
+              return (
+                <Group
+                  x={framePos.x}
+                  y={framePos.y}
+                  draggable
+                  onDragEnd={handleGroupDragEnd}
+                >
+                  <KonvaImage
+                    image={userImage}
+                    x={offsetX}
+                    y={offsetY}
+                    width={drawW}
+                    height={drawH}
+                    clipFunc={(ctx: CanvasRenderingContext2D) => {
+                      ctx.rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+                    }}
+                  />
+                  <KonvaImage
+                    image={frameImage}
+                    width={FRAME_WIDTH}
+                    height={FRAME_HEIGHT}
+                    listening={false}
+                  />
+                </Group>
+              );
+            })()
           ) : (
             <>
               <KonvaImage
